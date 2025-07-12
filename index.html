@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Bahrain VPN / Proxy</title>
+  <style>
+    body { font-family: sans-serif; background: #f0f2f5; margin: 0; padding: 1rem; }
+    .container { max-width: 800px; margin: auto; background: #fff; padding: 1.5rem; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
+    h1 { text-align: center; color: #007bff; }
+    .controls { display: grid; gap: 1rem; margin-bottom: 1.5rem; }
+    select, input, button { padding: 0.75rem; border-radius: 6px; border: 1px solid #ccc; font-size: 1rem; }
+    button { background: #007bff; color: #fff; cursor: pointer; border: none; }
+    button:hover { background: #0056b3; }
+    #response { padding: 1rem; background: #f9f9f9; border-radius: 6px; margin-top: 1rem; }
+    .typing-indicator { color: #888; font-style: italic; }
+    .success { color: green; font-weight: bold; }
+    .error { color: red; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🇧🇭 Bahrain VPN / Proxy</h1>
+    <div class="controls">
+      <select id="type">
+        <option value="residential">Residential Proxy</option>
+        <option value="vpn">VPN</option>
+      </select>
+      <button onclick="connect()">Connect to Bahrain</button>
+      <input type="text" id="userQuery" placeholder="Ask AI for proxy tips..." />
+      <button onclick="askAI()">Ask AI</button>
+    </div>
+    <div id="response">
+      <div class="typing-indicator" style="display:none;">🤖 AI is typing...</div>
+      <div id="aiResponse">🔌 Not connected</div>
+    </div>
+  </div>
+
+  <script>
+    function connect() {
+      const country = "BH";
+      const type = document.getElementById('type').value;
+      const resBox = document.getElementById('aiResponse');
+
+      resBox.innerHTML = '🔄 Connecting to Bahrain...';
+      setTimeout(() => {
+        const fakeIP = type.substring(0, 3) + "." + country.toLowerCase() + ".proxy.fake";
+        resBox.innerHTML = `<span class="success">✅ Connected to ${type.toUpperCase()} in Bahrain via <b>${fakeIP}</b></span>`;
+      }, 1500);
+    }
+
+    function askAI() {
+      const query = document.getElementById('userQuery').value.trim();
+      const resBox = document.getElementById('aiResponse');
+      const typing = document.querySelector('.typing-indicator');
+
+      if (!query) {
+        resBox.innerHTML = '<span class="error">❌ Please enter a question first</span>';
+        return;
+      }
+
+      typing.style.display = 'block';
+      resBox.innerHTML = '';
+      setTimeout(() => {
+        typing.style.display = 'none';
+        resBox.innerHTML = `💬 Here's an AI tip for "${query}": Use Bahrain IPs for accessing region-restricted content. Prefer VPNs with 256-bit encryption.`;
+      }, 2000);
+    }
+
+    // Spoofing for stealth
+    Object.defineProperty(navigator, 'userAgent', {
+      get: () => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+    });
+    Date.prototype.getTimezoneOffset = function() { return -180; } // Bahrain timezone spoof
+  </script>
+</body>
+</html>
