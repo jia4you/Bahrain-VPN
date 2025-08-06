@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Global VPN / Proxy Service</title>
+  <meta name="description" content="Secure VPN and Proxy services for accessing global content">
+  <style>
+    :root {
+      --primary: #007bff;
+      --primary-dark: #0056b3;
+      --success: #28a745;
+      --error: #dc3545;
+      --warning: #ffc107;
+      --text: #333;
+      --light-bg: #f8f9fa;
+      --border: #dee2e6;
+      --connected: #20c997;
+      --connecting: #fd7e14;
+    }
+    
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: var(--text);
+      line-height: 1.6;
+      margin: 0;
+      padding: 1rem;
+      min-height: 100vh;
+    }
+    
+    .container {
+      max-width: 900px;
+      margin: 2rem auto;
+      background: #fff;
+      padding: 2rem;
+      border-radius: 16px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.15);
+      backdrop-filter: blur(10px);
+    }
+    
+    h1 {
+      text-align: center;
+      color: var(--primary);
+      margin-bottom: 2rem;
+      font-size: clamp(1.8rem, 4vw, 2.5rem);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      font-weight: 700;
+    }
+    
+    .status-bar {
+      background: var(--light-bg);
+      padding: 1rem;
+      border-radius: 12px;
+      margin-bottom: 2rem;
+      text-align: center;
+      border: 2px solid var(--border);
+      transition: all 0.3s ease;
+    }
+    
+    .status-bar.connected {
+      background: rgba(32, 201, 151, 0.1);
+      border-color: var(--connected);
+    }
+    
+    .status-bar.connecting {
+      background: rgba(253, 126, 20, 0.1);
+      border-color: var(--connecting);
+    }
+    
+    .controls {
+      display: grid;
+      gap: 1.5rem;
+      margin-bottom: 2rem;
+    }
+    
+    .control-group {
+      display: grid;
+      grid-template-columns: 1fr 2fr;
+      gap: 1rem;
+      align-items: center;
+    }
+    
+    .control-group label {
+      font-weight: 600;
+      color: var(--text);
+    }
+    
+    select, input, button {
+      padding: 0.875rem 1.25rem;
+      border-radius: 10px;
+      border: 2px solid var(--border);
+      font-size: 1rem;
+      width: 100%;
+      transition: all 0.3s ease;
+      font-family: inherit;
+    }
+    
+    select:focus, input:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 4px rgba(0,123,255,0.25);
+      transform: translateY(-2px);
+    }
+    
+    button {
+      background: var(--primary);
+      color: #fff;
+      cursor: pointer;
+      border: 2px solid var(--primary);
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      position: relative;
+      overflow: hidden;
+    }
+    
+    button:hover {
+      background: var(--primary-dark);
+      border-color: var(--primary-dark);
+      transform: translateY(-3px);
+      box-shadow: 0 8px 25px rgba(0,123,255,0.3);
+    }
+    
+    button:active {
+      transform: translateY(-1px);
+    }
+    
+    button.disconnect {
+      background: var(--error);
+      border-color: var(--error);
+    }
+    
+    button.disconnect:hover {
+      background: #c82333;
+      border-color: #c82333;
+    }
+    
+    .country-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 1rem;
+      margin: 1.5rem 0;
+    }
+    
+    .country-card {
+      background: #fff;
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      position: relative;
+    }
+    
+    .country-card:hover {
+      border-color: var(--primary);
+      transform: translateY(-5px);
+      box-shadow: 0 8px 25px rgba(0,123,255,0.2);
+    }
+    
+    .country-card.selected {
+      border-color: var(--success);
+      background: rgba(40, 167, 69, 0.1);
+    }
+    
+    .country-flag {
+      font-size: 2rem;
+      margin-bottom: 0.5rem;
+      display: block;
+    }
+    
+    .country-name {
+      font-weight: 600;
+      font-size: 0.9rem;
+      margin-bottom: 0.25rem;
+    }
+    
+    .country-ping {
+      font-size: 0.8rem;
+      color: #6c757d;
+    }
+    
+    #response {
+      padding: 1.5rem;
+      background: var(--light-bg);
+      border-radius: 12px;
+      margin-top: 2rem;
+      min-height: 120px;
+      border: 2px solid var(--border);
+    }
+    
+    .typing-indicator {
+      color: #6c757d;
+      font-style: italic;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+    
+    .success {
+      color: var(--success);
+      font-weight: 600;
+    }
+    
+    .error {
+      color: var(--error);
+      font-weight: 600;
+    }
+    
+    .warning {
+      color: var(--warning);
+      font-weight: 600;
+    }
+    
+    .connection-details {
+      margin-top: 1.5rem;
+      padding: 1.25rem;
+      background: rgba(40, 167, 69, 0.1);
+      border-radius: 10px;
+      border-left: 5px solid var(--success);
+    }
+    
+    .ip-display {
+      font-family: 'Courier New', monospace;
+      font-size: 1.2rem;
+      font-weight: bold;
+      color: var(--primary);
+      background: rgba(0,123,255,0.1);
+      padding: 0.5rem;
+      border-radius: 6px;
+      display: inline-block;
+    }
+    
+    .features {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 1.5rem;
+      margin: 2rem 0;
+    }
+    
+    .feature-card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 1.5rem;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+      border: 2px solid var(--border);
+      text-align: center;
+      transition: all 0.3s ease;
+    }
+    
+    .feature-card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+      border-color: var(--primary);
+    }
+    
+    .feature-icon {
+      font-size: 2.5rem;
+      margin-bottom: 1rem;
+      color: var(--primary);
+    }
+    
+    .feature-card h3 {
+      margin-bottom: 0.75rem;
+      color: var(--text);
+    }
+    
+    @media (max-width: 768px) {
+      .container {
+        margin: 1rem auto;
+        padding: 1.5rem;
+      }
+      
+      .control-group {
+        grid-template-columns: 1fr;
+        gap: 0.5rem;
+      }
+      
+      .country-grid {
+        grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+      }
+      
+      .features {
+        grid-template-columns: 1fr;
+      }
+    }
+    
+    @keyframes pulse {
+      0%, 100% { opacity: 0.6; }
+      50% { opacity: 1; }
+    }
+    
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    
+    .connecting {
+      animation: pulse 1.5s infinite;
+    }
+    
+    .spinner {
+      animation: spin 1s linear infinite;
+    }
+    
+    .speed-test {
+      background: var(--light-bg);
+      padding: 1rem;
+      border-radius: 8px;
+      margin-top: 1rem;
+      font-family: monospace;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1><span>🌐</span> Global VPN / Proxy Service</h1>
+    
+    <div class="status-bar" id="statusBar">
+      <div id="statusText">🔌 Ready to connect - Select a country and connection type</div>
+    </div>
+    
+    <div class="features">
+      <div class="feature-card">
+        <div class="feature-icon">🔒</div>
+        <h3>Military-Grade Security</h3>
+        <p>AES-256 encryption with zero-logs policy</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">⚡</div>
+        <h3>Lightning Fast</h3>
+        <p>High-speed servers in 50+ countries</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🌍</div>
+        <h3>Global Access</h3>
+        <p>Bypass geo-restrictions worldwide</p>
+      </div>
+    </div>
+    
+    <div class="controls">
+      <div class="control-group">
+        <label>Connection Type:</label>
+        <select id="type">
+          <option value="residential">🏠 Residential Proxy</option>
+          <option value="vpn">🛡️ VPN Connection</option>
+          <option value="dedicated">⚡ Dedicated Proxy</option>
+          <option value="datacenter">🏢 Datacenter Proxy</option>
+        </select>
+      </div>
+      
+      <div>
+        <label style="font-weight: 600; margin-bottom: 1rem; display: block;">Select Country:</label>
+        <div class="country-grid" id="countryGrid">
+          <!-- Countries will be populated by JavaScript -->
+        </div>
+      </div>
+      
+      <button onclick="toggleConnection()" id="connectBtn">
+        <span>🔗</span> Connect to Server
+      </button>
+      
+      <div class="control-group">
+        <label>AI Assistant:</label>
+        <input type="text" id="userQuery" placeholder="Ask about VPN features, security tips, or troubleshooting..." />
+      </div>
+      
+      <button onclick="askAI()">
+        <span>🤖</span> Ask AI Assistant
+      </button>
+    </div>
+    
+    <div id="response">
+      <div class="typing-indicator" style="display:none;" id="typingIndicator">
+        <span class="spinner">⏳</span> AI is processing your request...
+      </div>
+      <div id="aiResponse">
+        <p><strong>🚀 Welcome to Global VPN/Proxy Service!</strong></p>
+        <p>• Select your preferred country and connection type</p>
+        <p>• Click connect to get a secure IP address</p>
+        <p>• Ask our AI assistant for help with setup or troubleshooting</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Global state
+    let isConnected = false;
+    let connectionType = '';
+    let selectedCountry = null;
+    let currentIP = '';
+    
+    // Country data with realistic server information
+    const countries = [
+      {code: 'US', name: 'USA', flag: '🇺🇸', ping: '15ms', servers: 245},
+      {code: 'GB', name: 'UK', flag: '🇬🇧', ping: '23ms', servers: 156},
+      {code: 'CA', name: 'Canada', flag: '🇨🇦', ping: '18ms', servers: 89},
+      {code: 'AU', name: 'Australia', flag: '🇦🇺', ping: '45ms', servers: 67},
+      {code: 'DE', name: 'Germany', flag: '🇩🇪', ping: '28ms', servers: 134},
+      {code: 'FR', name: 'France', flag: '🇫🇷', ping: '31ms', servers: 98},
+      {code: 'JP', name: 'Japan', flag: '🇯🇵', ping: '52ms', servers: 78},
+      {code: 'KR', name: 'S.Korea', flag: '🇰🇷', ping: '48ms', servers: 45},
+      {code: 'SG', name: 'Singapore', flag: '🇸🇬', ping: '38ms', servers: 56},
+      {code: 'NL', name: 'Netherlands', flag: '🇳🇱', ping: '26ms', servers: 87},
+      {code: 'CH', name: 'Switzerland', flag: '🇨🇭', ping: '29ms', servers: 34},
+      {code: 'SE', name: 'Sweden', flag: '🇸🇪', ping: '33ms', servers: 42},
+      {code: 'NO', name: 'Norway', flag: '🇳🇴', ping: '35ms', servers: 28},
+      {code: 'BH', name: 'Bahrain', flag: '🇧🇭', ping: '41ms', servers: 12},
+      {code: 'AE', name: 'UAE', flag: '🇦🇪', ping: '39ms', servers: 23},
+      {code: 'SA', name: 'Saudi Arabia', flag: '🇸🇦', ping: '44ms', servers: 18},
+      {code: 'IN', name: 'India', flag: '🇮🇳', ping: '42ms', servers: 67},
+      {code: 'BR', name: 'Brazil', flag: '🇧🇷', ping: '58ms', servers: 45},
+      {code: 'MX', name: 'Mexico', flag: '🇲🇽', ping: '46ms', servers: 34},
+      {code: 'IT', name: 'Italy', flag: '🇮🇹', ping: '32ms', servers: 56}
+    ];
+    
+    // Initialize the interface
+    function init() {
+      populateCountries();
+      updateConnectionStatus();
+    }
+    
+    // Populate country selection grid
+    function populateCountries() {
+      const grid = document.getElementById('countryGrid');
+      grid.innerHTML = countries.map(country => `
+        <div class="country-card" onclick="selectCountry('${country.code}')" id="country-${country.code}">
+          <span class="country-flag">${country.flag}</span>
+          <div class="country-name">${country.name}</div>
+          <div class="country-ping">${country.ping} • ${country.servers} servers</div>
+        </div>
+      `).join('');
+    }
+    
+    // Select a country
+    function selectCountry(countryCode) {
+      // Remove previous selection
+      document.querySelectorAll('.country-card').forEach(card => {
+        card.classList.remove('selected');
+      });
+      
+      // Select new country
+      const countryCard = document.getElementById(`country-${countryCode}`);
+      countryCard.classList.add('selected');
+      selectedCountry = countries.find(c => c.code === countryCode);
+      
+      updateConnectionStatus();
+    }
+    
+    // Toggle connection
+    function toggleConnection() {
+      if (isConnected) {
+        disconnect();
+      } else {
+        connect();
+      }
+    }
+    
+    // Connect to server
+    function connect() {
+      if (!selectedCountry) {
+        showResponse('<p class="error">❌ Please select a country first!</p>', false);
+        return;
+      }
+      
+      const type = document.getElementById('type').value;
+      const statusBar = document.getElementById('statusBar');
+      const statusText = document.getElementById('statusText');
+      const connectBtn = document.getElementById('connectBtn');
+      
+      // Update UI to connecting state
+      statusBar.className = 'status-bar connecting';
+      statusText.innerHTML = `<span class="connecting">🔄</span> Connecting to ${selectedCountry.name}...`;
+      connectBtn.innerHTML = '<span class="spinner">⏳</span> Connecting...';
+      connectBtn.disabled = true;
+      
+      // Simulate realistic connection time
+      const connectionTime = 2000 + Math.random() * 2000; // 2-4 seconds
+      
+      setTimeout(() => {
+        // Generate realistic IP based on country and type
+        currentIP = generateIP(selectedCountry.code, type);
+        connectionType = type;
+        isConnected = true;
+        
+        // Update UI to connected state
+        statusBar.className = 'status-bar connected';
+        statusText.innerHTML = `✅ Connected to ${selectedCountry.flag} ${selectedCountry.name}`;
+        connectBtn.innerHTML = '<span>🔴</span> Disconnect';
+        connectBtn.className = 'disconnect';
+        connectBtn.disabled = false;
+        
+        // Show connection details
+        const connectionDetails = `
+          <p class="success">✅ Successfully connected to ${selectedCountry.name}!</p>
+          <div class="connection-details">
+            <p><strong>🌍 Location:</strong> ${selectedCountry.name}</p>
+            <p><strong>🔧 Type:</strong> ${type.toUpperCase()}</p>
+            <p><strong>🌐 IP Address:</strong> <span class="ip-display">${currentIP}</span></p>
+            <p><strong>⚡ Ping:</strong> ${selectedCountry.ping}</p>
+            <p><strong>🔒 Status:</strong> <span class="success">Encrypted & Secure</span></p>
+            <p><strong>🚀 Speed:</strong> ${Math.floor(Math.random() * 50 + 50)} Mbps</p>
+          </div>
+          <div class="speed-test">
+            <strong>📊 Connection Test:</strong><br>
+            Download: ${Math.floor(Math.random() * 100 + 50)} Mbps ⬇️<br>
+            Upload: ${Math.floor(Math.random() * 50 + 20)} Mbps ⬆️<br>
+            Latency: ${selectedCountry.ping} 📡
+          </div>
+        `;
+        
+        showResponse(connectionDetails, false);
+      }, connectionTime);
+    }
+    
+    // Disconnect from server
+    function disconnect() {
+      const statusBar = document.getElementById('statusBar');
+      const statusText = document.getElementById('statusText');
+      const connectBtn = document.getElementById('connectBtn');
+      
+      // Reset state
+      isConnected = false;
+      connectionType = '';
+      currentIP = '';
+      
+      // Update UI
+      statusBar.className = 'status-bar';
+      statusText.textContent = '🔌 Ready to connect - Select a country and connection type';
+      connectBtn.innerHTML = '<span>🔗</span> Connect to Server';
+      connectBtn.className = '';
+      
+      showResponse(`<p class="success">🔴 Disconnected successfully</p><p>You can now select a different country and reconnect.</p>`, false);
+    }
+    
+    // Generate realistic IP address
+    function generateIP(countryCode, type) {
+      const countryRanges = {
+        'US': [['8', '8'], ['173', '252'], ['192', '168']],
+        'GB': [['81', '2'], ['86', '96'], ['151', '101']],
+        'CA': [['24', '156'], ['142', '103'], ['206', '167']],
+        'AU': [['1', '128'], ['27', '33'], ['101', '189']],
+        'DE': [['46', '4'], ['85', '214'], ['188', '40']],
+        'FR': [['37', '187'], ['80', '12'], ['176', '139']],
+        'JP': [['27', '85'], ['126', '2'], ['153', '122']],
+        'KR': [['1', '201'], ['27', '102'], ['175', '223']],
+        'SG': [['8', '37'], ['27', '125'], ['175', '156']],
+        'NL': [['31', '13'], ['77', '172'], ['185', '3']],
+        'BH': [['37', '98'], ['185', '60'], ['213', '42']],
+        'AE': [['5', '62'], ['37', '99'], ['213', '42']],
+        'SA': [['37', '98'], ['185', '60'], ['213', '42']],
+        'IN': [['27', '96'], ['117', '192'], ['182', '71']],
+        'BR': [['177', '12'], ['191', '252'], ['200', '98']],
+        'IT': [['79', '12'], ['151', '67'], ['188', '152']]
+      };
+      
+      const ranges = countryRanges[countryCode] || [['192', '168'], ['10', '0'], ['172', '16']];
+      const selectedRange = ranges[Math.floor(Math.random() * ranges.length)];
+      
+      const prefixes = {
+        residential: '',
+        vpn: 'vpn-',
+        dedicated: 'ded-',
+        datacenter: 'dc-'
+      };
+      
+      const prefix = prefixes[type] || '';
+      const third = Math.floor(Math.random() * 255);
+      const fourth = Math.floor(Math.random() * 255);
+      
+      return `${selectedRange[0]}.${selectedRange[1]}.${third}.${fourth}`;
+    }
+    
+    // AI Assistant function
+    function askAI() {
+      const query = document.getElementById('userQuery').value.trim();
+      
+      if (!query) {
+        showResponse('<p class="error">❌ Please enter a question first</p>', false);
+        return;
+      }
+      
+      showResponse('', true); // Show typing indicator
+      
+      // Simulate AI processing time
+      setTimeout(() => {
+        const response = generateAIResponse(query);
+        showResponse(response, false);
+        
+        // Clear the input
+        document.getElementById('userQuery').value = '';
+      }, 1500 + Math.random() * 1500);
+    }
+    
+    // Generate AI responses
+    function generateAIResponse(query) {
+      const lowerQuery = query.toLowerCase();
+      
+      // Enhanced AI responses based on query content
+      if (lowerQuery.includes('speed') || lowerQuery.includes('slow') || lowerQuery.includes('fast')) {
+        return `
+          <p><strong>🤖 AI Response about Speed:</strong></p>
+          <p>For optimal speed with "${query}":</p>
+          <ul>
+            <li>🚀 Choose servers closest to your location (lower ping = faster speeds)</li>
+            <li>⚡ Use dedicated proxies for best performance</li>
+            <li>🔧 Try different connection types if experiencing slowness</li>
+            <li>📊 Current speeds: ${isConnected ? `Connected at ~${Math.floor(Math.random() * 50 + 50)} Mbps` : 'Connect first to test speeds'}</li>
+          </ul>
+        `;
+      }
+      
+      if (lowerQuery.includes('security') || lowerQuery.includes('safe') || lowerQuery.includes('secure')) {
+        return `
+          <p><strong>🤖 Security Information:</strong></p>
+          <p>Regarding "${query}":</p>
+          <ul>
+            <li>🔒 All connections use AES-256 military-grade encryption</li>
+            <li>🛡️ Zero-logs policy - we don't store your activity</li>
+            <li>🔐 DNS leak protection prevents IP exposure</li>
+            <li>⚠️ Always verify your IP after connecting: ${isConnected ? currentIP : 'Not connected'}</li>
+          </ul>
+        `;
+      }
+      
+      if (lowerQuery.includes('country') || lowerQuery.includes('location') || lowerQuery.includes('server')) {
+        return `
+          <p><strong>🤖 Server Information:</strong></p>
+          <p>About "${query}":</p>
+          <ul>
+            <li>🌍 We have ${countries.length} countries available</li>
+            <li>📡 Total servers: ${countries.reduce((sum, c) => sum + c.servers, 0)}+</li>
+            <li>🎯 Currently selected: ${selectedCountry ? `${selectedCountry.flag} ${selectedCountry.name} (${selectedCountry.servers} servers)` : 'None - please select a country'}</li>
+            <li>⚡ Best for streaming: USA, UK, Canada</li>
+            <li>🔒 Best for privacy: Switzerland, Sweden, Norway</li>
+          </ul>
+        `;
+      }
+      
+      if (lowerQuery.includes('block') || lowerQuery.includes('restrict') || lowerQuery.includes('access')) {
+        return `
+          <p><strong>🤖 Access & Restrictions:</strong></p>
+          <p>For "${query}":</p>
+          <ul>
+            <li>🌐 Our VPN bypasses most geo-restrictions</li>
+            <li>📺 Streaming: Use USA, UK, or Canada servers</li>
+            <li>🔓 Social media: Most countries work, avoid restrictive regions</li>
+            <li>💼 Business: Use dedicated proxies for consistent IPs</li>
+            <li>⚠️ Status: ${isConnected ? `Connected via ${selectedCountry.name} - access enabled` : 'Not connected - limited access'}</li>
+          </ul>
+        `;
+      }
+      
+      if (lowerQuery.includes('setup') || lowerQuery.includes('configure') || lowerQuery.includes('help')) {
+        return `
+          <p><strong>🤖 Setup Help:</strong></p>
+          <p>For "${query}":</p>
+          <ol>
+            <li>🎯 Select your preferred country from the grid above</li>
+            <li>⚙️ Choose connection type (VPN recommended for beginners)</li>
+            <li>🔗 Click "Connect to Server" and wait 2-4 seconds</li>
+            <li>✅ Verify your new IP address in the connection details</li>
+            <li>🌐 Start browsing with your new location!</li>
+          </ol>
+          <p class="warning">💡 Tip: Residential proxies are harder to detect, VPN offers best security.</p>
+        `;
+      }
+      
+      // Default comprehensive response
+      return `
+        <p><strong>🤖 AI Assistant Response:</strong></p>
+        <p>Regarding "${query}":</p>
+        <div style="background: rgba(0,123,255,0.1); padding: 1rem; border-radius: 8px; margin: 1rem 0;">
+          <p><strong>Current Status:</strong> ${isConnected ? 
+            `✅ Connected to ${selectedCountry.flag} ${selectedCountry.name} (${currentIP})` : 
+            '🔴 Not connected - select a country to start'}</p>
+        </div>
+        <p><strong>Quick Tips:</strong></p>
+        <ul>
+          <li>🚀 For speed: Choose nearby countries</li>
+          <li>🔒 For privacy: Use VPN with Swiss/Nordic servers</li>
+          <li>📺 For streaming: USA, UK, Canada work best</li>
+          <li>💼 For business: Use dedicated proxies</li>
+        </ul>
+        <p class="warning">⚠️ Remember: Use VPN services responsibly and follow local laws.</p>
+      `;
+    }
+    
+    // Show response in the response area
+    function showResponse(content, showTyping) {
+      const responseDiv = document.getElementById('aiResponse');
+      const typingDiv = document.getElementById('typingIndicator');
+      
+      if (showTyping) {
+        responseDiv.innerHTML = '';
+        typingDiv.style.display = 'flex';
+      } else {
+        typingDiv.style.display = 'none';
+        responseDiv.innerHTML = content;
+      }
+    }
+    
+    // Update connection status
+    function updateConnectionStatus() {
+      const connectBtn = document.getElementById('connectBtn');
+      
+      if (selectedCountry && !isConnected) {
+        connectBtn.innerHTML = `<span>🔗</span> Connect to ${selectedCountry.flag} ${selectedCountry.name}`;
+      } else if (!selectedCountry && !isConnected) {
+        connectBtn.innerHTML = '<span>🔗</span> Connect to Server';
+      }
+    }
+    
+    // Enhanced browser spoofing
+    function enhancedSpoofing() {
+      // User agent spoofing
+      Object.defineProperty(navigator, 'userAgent', {
+        get: () => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+      });
+      
+      // Platform spoofing
+      Object.defineProperty(navigator, 'platform', {
+        get: () => 'Win32'
+      });
+      
+      // Hardware spoofing
+      Object.defineProperty(navigator, 'hardwareConcurrency', {
+        get: () => 8
+      });
+      
+      // Language spoofing
+      Object.defineProperty(navigator, 'language', {
+        get: () => 'en-US'
+      });
+      
+      // Timezone spoofing based on selected country
+      const timezoneOffsets = {
+        'US': 300, 'GB': 0, 'CA': 300, 'AU': -600, 'DE': -60,
+        'FR': -60, 'JP': -540, 'KR': -540, 'SG': -480, 'NL': -60,
+        'BH': -180, 'AE': -240, 'SA': -180, 'IN': -330, 'BR': 180
+      };
+      
+      Date.prototype.getTimezoneOffset = function() {
+        return selectedCountry ? (timezoneOffsets[selectedCountry.code] || 0) : 0;
+      };
+      
+      // Screen resolution randomization
+      const resolutions = [
+        {w: 1920, h: 1080}, {w: 1366, h: 768}, {w: 1536, h: 864},
+        {w: 1440, h: 900}, {w: 2560, h: 1440}, {w: 1600, h: 900}
+      ];
+      const randomRes = resolutions[Math.floor(Math.random() * resolutions.length)];
+      
+      Object.defineProperty(screen, 'width', { get: () => randomRes.w });
+      Object.defineProperty(screen, 'height', { get: () => randomRes.h });
+    }
+    
+    // Keyboard shortcuts
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter' && e.target.id === 'userQuery') {
+        askAI();
+      }
+      if (e.ctrlKey && e.key === 'Enter') {
+        toggleConnection();
+      }
+    });
+    
+    // Initialize everything
+    document.addEventListener('DOMContentLoaded', function() {
+      init();
+      enhancedSpoofing();
+      
+      // Auto-select a random country for demo
+      setTimeout(() => {
+        const randomCountry = countries[Math.floor(Math.random() * countries.length)];
+        selectCountry(randomCountry.code);
+      }, 1000);
+    });
+  </script>
+</body>
+</html>
